@@ -1,4 +1,4 @@
-// Covers, two silent videos and a GIF, filmed from the game itself. node clip.mjs [covers|wide|tall|all]
+// Covers and a gameplay film with the game's own sound, taken from the game itself. node clip.mjs [covers|film|all]
 import{spawn,spawnSync}from'node:child_process';import{mkdtempSync,mkdirSync,writeFileSync,rmSync}from'node:fs';
 import{tmpdir}from'node:os';import{join,dirname}from'node:path';import{fileURLToPath,pathToFileURL}from'node:url';
 const here=dirname(fileURLToPath(import.meta.url)),out=join(here,'media'),tmp=mkdtempSync(join(tmpdir(),'swc-')),what=process.argv[2]||'all',FPS=30;
@@ -26,14 +26,18 @@ try{
     for(const[t,x,y,w]of o.t)text(t,x,y,w*6/lay(t)[1],'#fff')}
   var bot={path:null,wait:0};
   function play(){const speed=1500,on=slimes.filter(s=>!s.dead&&s.x>0&&s.x<W&&s.y>0&&s.y<H);
-    if(mode==='pick'){up.bag++;closePanel();mode='play';nextWave()}
+    if(mode==='pick'){if((bot.pick=(bot.pick||0)+1/60)<2){fx(1/60);return}bot.pick=0;up.bag++;closePanel();mode='play';snd.pick();nextWave()}
     bot.wait-=1/60;
     if(!bot.path&&bot.wait<=0&&icing>.55){let best=1.5;for(const a of on)for(const R of[70,95,130]){if(R*6.7>icing*maxLen())continue;const b={x:a.x,y:a.y-15,R};if(b.x-R<20||b.x+R>W-20||b.y-R<70||b.y+R>H-60)continue;let v=0;for(const s of on)if(Math.hypot(s.x-b.x,s.y-15-b.y)<R-12)v+=1+1.5*Math.max(0,1-Math.hypot(s.x-cx,s.y-cy)/320);v=v*v/R**.5;if(v>best*.12){best=v/.12;bot.path=Array.from({length:35},(_,j)=>({x:b.x+Math.cos(j/34*6.6)*R,y:b.y+Math.sin(j/34*6.6)*R}));bot.path.at=0;bot.path.i=0;bot.path.R=R}}
       if(bot.path){trail=[bot.path[0]];drawing=true}}
     const p=bot.path;if(p){p.at+=speed/60/(p.R*6.6/34);while(p.i<p.at&&p.i<34&&drawing){p.i++;lineTo(p[p.i].x,p[p.i].y);ptr={...ptr,x:p[p.i].x,y:p[p.i].y,seen:true,mouse:true}}
       if(!drawing||p.i>=34){if(drawing)lift();bot.path=null;bot.wait=.3}}
     step(1/60);fx(1/60)}
-  function start(){document.body.classList.remove('cover');resize();cy=H/2+(H>W?14:0);slimes=[];queue=[];puddles=[];rings=[];bits=[];floats=[];trail=[];slices=8;score=0;hint=false;up.bag=3;up.pump=2;up.wide=1;up.candy=1;wave=6;mode='play';nextWave();for(let i=0;i<200;i++)play();score=0;floats=[]}`);
+  // sound: the game plays into an offline recorder whose clock is the film's clock
+  var filmT=0;function record(secs){const o=new OfflineAudioContext(1,44100*secs,44100);Object.defineProperty(o,'currentTime',{get:()=>filmT});Object.defineProperty(o,'state',{get:()=>'running'});wire(o)}
+  function tick(f){filmT=f/${FPS};if(mode==='title'){titleStep(1/60);titleStep(1/60)}else if(mode!=='cover'){play();play();hud()}if(mode!=='cover')music();hiss.gain.setTargetAtTime(drawing&&mode==='play'?.05:0,filmT,.04);if(mode!=='cover')draw()}
+  function king(){const a=AC;AC=null;closePanel();trail=[];puddles=[];rings=[];bits=[];floats=[];slimes=[];drawing=false;bot.path=null;slices=8;paintCake();up.bag=3;up.pump=2;up.wide=1;up.candy=1;wave=4;score=2350;mode='play';nextWave();for(let i=0;i<150;i++)play();AC=a;rest(.05)}
+  async function wav(){const d=(await AC.startRendering()).getChannelData(0),b=new Uint8Array(new Float32Array(d).buffer);let s='';for(let i=0;i<b.length;i+=32768)s+=String.fromCharCode(...b.subarray(i,i+32768));return btoa(s)}`);
   await cdp('Page.captureScreenshot',{}); // uses up the game's last queued frame, which would draw over the first cover
   const ring=[-150,96,72];
   const wide={w:960,cx:655,cy:330,s:[['king',62,-98,1],['blob',-178,122,0],['dart',-128,96,1],['blob',-122,142,2],['hat',150,88,1],['spike',-190,-60,2],['blob',205,-20,0],['fizz',92,150,2],['dart',222,150,0]],ring:[-145,112,84],t:[['Slimes',250,110,410],['Want',205,235,315],['Cake',205,360,315]]};
@@ -41,11 +45,13 @@ try{
   const square={w:760,cx:380,cy:532,s:tallS,ring:[-94,132,84],t:[['Slimes',380,58,320],['Want Cake',380,152,460]]};
   const covers=[['cover-1920x1080',1920,1080,wide],['cover-800x1200',800,1200,tall],['cover-800x800',800,800,square]];
   if(what==='all'||what==='covers')for(const[n,w,h,o]of covers){await size(w,h,1);await js(`resize();cover(${JSON.stringify(o)})`);await shot(join(out,n+'.png'),{format:'png'})}
-  for(const[n,w,h,o]of[['wide',1280,720,wide],['tall',720,1080,tall]])if(what==='all'||what===n){
-    const d=join(tmp,n);mkdirSync(d);await size(w,h,1.5);await js(`resize();cover(${JSON.stringify(o)})`);let f=0;const save=()=>shot(join(d,String(f++).padStart(4,'0')+'.jpg'),{format:'jpeg',quality:95});
-    for(let i=0;i<FPS*.8;i++)await save();
-    await js('start()');
-    while(f<FPS*18){await js('play();play();draw();hud()');await save()}
-    console.log(n,await js('JSON.stringify({wave,score,slices,mode})'));
-    ff('-framerate',FPS+'','-i',join(d,'%04d.jpg'),'-c:v','libx264','-crf','18','-pix_fmt','yuv420p','-movflags','+faststart',join(out,`video-${n}.mp4`))}
+  if(what==='all'||what==='film'){
+    const SECS=58;await size(1280,720,1.5);await js(`document.body.classList.remove('cover');resize();title();record(${SECS})`);let f=0;
+    const film=async(secs,until='false')=>{for(const end=f+secs*FPS;f<end;){await js(`tick(${f})`);await shot(join(tmp,String(f++).padStart(4,'0')+'.jpg'),{format:'jpeg',quality:95});if(await js(until))break}};
+    await film(3);await js("closePanel();newRun();hint=false");await film(14);
+    await js('king()');await film(26,"wave===5&&mode==='pick'");await film(9);
+    console.log(await js('JSON.stringify({wave,score,slices,mode})'),f/FPS+' s');
+    await js(`resize();snd.win();closePanel();cover(${JSON.stringify(wide)})`);await film(3);
+    writeFileSync(join(tmp,'s.f32'),Buffer.from((await cdp('Runtime.evaluate',{expression:'wav()',awaitPromise:true,returnByValue:true})).result.value,'base64'));
+    ff('-framerate',FPS+'','-i',join(tmp,'%04d.jpg'),'-f','f32le','-ar','44100','-ac','1','-i',join(tmp,'s.f32'),'-shortest','-c:v','libx264','-crf','18','-pix_fmt','yuv420p','-c:a','aac','-b:a','192k','-movflags','+faststart',join(out,'gameplay.mp4'))}
 }finally{ws?.close();chrome.kill();await wait(800);rmSync(tmp,{recursive:true,force:true,maxRetries:5})}
