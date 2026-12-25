@@ -1,6 +1,6 @@
 // node test.mjs [runs] [1280x720] [weak|mid|good]  Rule checks, then a bot plays at three skill levels.
 import fs from 'node:fs';import vm from 'node:vm';import assert from 'node:assert';
-const src=fs.readFileSync(new URL('./web/index.html',import.meta.url),'utf8').match(/<script>([\s\S]*)<\/script>/)[1];
+const src=fs.readFileSync(new URL('./docs/index.html',import.meta.url),'utf8').match(/<script>([\s\S]*)<\/script>/)[1];
 const stub=()=>{const f=function(){};return new Proxy(f,{get:(t,k)=>k===Symbol.toPrimitive?()=>0:k===Symbol.iterator?undefined:k in t&&k!=='name'&&k!=='length'?t[k]:(t[k]=k==='length'?0:stub()),set:(t,k,v)=>(t[k]=v,true),apply:()=>stub(),construct:()=>stub()})};
 export function game(w=1280,h=720){
   const ls={},c={document:stub(),localStorage:{getItem:k=>ls[k]??null,setItem:(k,v)=>ls[k]=v},matchMedia:()=>({matches:true,addEventListener(){}}),innerWidth:w,innerHeight:h,devicePixelRatio:1,requestAnimationFrame(){},addEventListener(){},setTimeout(){},clearTimeout(){},performance,Math,JSON,console,Path2D:stub(),OffscreenCanvas:stub(),location:{hash:'',href:'https://x.test/'}};

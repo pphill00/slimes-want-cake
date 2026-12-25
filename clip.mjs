@@ -1,9 +1,9 @@
 // Covers and a gameplay film with the game's own sound, taken from the game itself. node clip.mjs [covers|film|all]
 import{spawn,spawnSync}from'node:child_process';import{mkdtempSync,mkdirSync,writeFileSync,rmSync}from'node:fs';
 import{tmpdir}from'node:os';import{join,dirname}from'node:path';import{fileURLToPath,pathToFileURL}from'node:url';
-const here=dirname(fileURLToPath(import.meta.url)),out=join(here,'media'),tmp=mkdtempSync(join(tmpdir(),'swc-')),what=process.argv[2]||'all',FPS=30;
+const here=dirname(fileURLToPath(import.meta.url)),out=join(here,'docs/media'),tmp=mkdtempSync(join(tmpdir(),'swc-')),what=process.argv[2]||'all',FPS=30;
 mkdirSync(out,{recursive:true});
-const chrome=spawn('C:/Program Files/Google/Chrome/Application/chrome.exe',['--headless=new','--remote-debugging-port=9471','--user-data-dir='+join(tmp,'p'),'--hide-scrollbars','--window-size=1280,900',pathToFileURL(join(here,'web/index.html')).href],{stdio:'ignore'});
+const chrome=spawn('C:/Program Files/Google/Chrome/Application/chrome.exe',['--headless=new','--remote-debugging-port=9471','--user-data-dir='+join(tmp,'p'),'--hide-scrollbars','--window-size=1280,900',pathToFileURL(join(here,'docs/index.html')).href],{stdio:'ignore'});
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const ff=(...a)=>{const r=spawnSync('ffmpeg',['-v','error','-y',...a],{stdio:'inherit'});if(r.status)throw Error('ffmpeg failed')};
 let ws;
@@ -41,7 +41,7 @@ try{
   var over=new Image,mix=document.createElement("canvas"),seenKey;
   function changed(){const k=[document.body,$('hud'),$('panel')].map(e=>e.className+(e===document.body?'':e.innerHTML)).join();return k!==seenKey&&(seenKey=k,true)}
   function frame(){mix.width=cv.width;mix.height=cv.height;const o=mix.getContext('2d');o.drawImage(cv,0,0);o.drawImage(over,0,0,mix.width,mix.height);return mix.toDataURL('image/jpeg',.95).slice(23)}
-  function king(){const a=AC;AC=null;closePanel();trail=[];puddles=[];rings=[];bits=[];floats=[];slimes=[];drawing=false;bot.path=null;slices=8;paintCake();up.bag=3;up.pump=2;up.wide=1;up.candy=1;wave=4;score=2350;mode='play';nextWave();for(let i=0;i<150;i++)play();AC=a;rest(.05)}
+  function jump(w,pts,ups){const a=AC;AC=null;closePanel();trail=[];puddles=[];rings=[];bits=[];floats=[];slimes=[];drawing=false;bot.path=null;slices=8;paintCake();Object.assign(up,ups);wave=w-1;score=pts;mode='play';nextWave();for(let i=0;i<150;i++)play();AC=a;rest(.05)}
   async function wav(){const d=(await AC.startRendering()).getChannelData(0),b=new Uint8Array(new Float32Array(d).buffer);let s='';for(let i=0;i<b.length;i+=32768)s+=String.fromCharCode(...b.subarray(i,i+32768));return btoa(s)}`);
   await cdp('Page.captureScreenshot',{}); // uses up the game's last queued frame, which would draw over the first cover
   const ring=[-150,96,72];
@@ -55,8 +55,9 @@ try{
     await cdp('Emulation.setDefaultBackgroundColorOverride',{color:{r:0,g:0,b:0,a:0}});
     const menus=async()=>{shots++;await js("document.documentElement.classList.add('bare')");const d=(await cdp('Page.captureScreenshot',{format:'png'})).data;await js(`document.documentElement.classList.remove('bare');over.src='data:image/png;base64,${d}';over.decode()`)};
     const film=async(secs,until='false')=>{for(const end=f+secs*FPS;f<end;){if(await js(`tick(${f});changed()`))await menus();writeFileSync(join(tmp,String(f++).padStart(4,'0')+'.jpg'),Buffer.from(await js('frame()'),'base64'));if(await js(until))break}};
-    await film(3);await js("closePanel();newRun();hint=false");await film(14);
-    await js('king()');await film(26,"wave===5&&mode==='pick'");await film(9);
+    await film(3);await js("closePanel();newRun();hint=false");await film(5);
+    await js("jump(3,900,{bag:2,pump:1})");await film(10);
+    await js("jump(5,2350,{bag:3,pump:2,wide:1,candy:1})");await film(26,"wave===5&&mode==='pick'");await film(9);
     console.log(await js('JSON.stringify({wave,score,slices,mode})'),f/FPS+' s film,',shots+' screenshots,',Math.round((Date.now()-t0)/f)+' ms a frame');
     await js(`resize();snd.win();closePanel();cover(${JSON.stringify(wide)})`);await film(3);
     writeFileSync(join(tmp,'s.f32'),Buffer.from((await cdp('Runtime.evaluate',{expression:'wav()',awaitPromise:true,returnByValue:true})).result.value,'base64'));

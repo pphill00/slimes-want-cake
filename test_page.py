@@ -9,7 +9,7 @@ class H(http.server.SimpleHTTPRequestHandler):
             w,h=s.path.split('?')[1].split('x');b=f'<!DOCTYPE html><body style="margin:0;height:3000px"><iframe style="border:0;display:block" width={w} height={h} src="http://127.0.0.1:{PORT}/index.html"></iframe>'.encode()
             s.send_response(200);s.send_header('content-type','text/html');s.end_headers();s.wfile.write(b)
         else:super().do_GET()
-srv=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(H,directory=here+'/web'));PORT=srv.server_port
+srv=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(H,directory=here+'/docs'));PORT=srv.server_port
 threading.Thread(target=srv.serve_forever,daemon=True).start()
 threading.Timer(170,lambda:(print('STOPPED: too slow'),sys.stdout.flush(),os._exit(3))).start()
 bad=[]
@@ -35,7 +35,7 @@ with sync_playwright() as p:
             f.evaluate(js);pg.wait_for_timeout(800 if name=='treats' else 80)
             r=f.evaluate("(()=>{const x=document.getElementById('box'),r=x.getBoundingClientRect(),q=[...x.querySelectorAll('button')];q.at(-1).scrollIntoView({block:'nearest'});const l=q.at(-1).getBoundingClientRect();return{n:q.length,box:r.top>=0&&r.bottom<=innerHeight&&r.left>=0&&r.right<=innerWidth,last:l.bottom<=innerHeight+1,wide:q.every(e=>e.scrollWidth<=e.clientWidth+1&&e.scrollHeight<=e.clientHeight+1)}})()")
             ok(n+name+' panel fits '+str(r['n'])+' buttons',r['n'] and r['box'] and r['last'] and r['wide'])
-        f.get_by_role('button',name='Challenge a friend').click();link=f.locator('input').input_value()
+        f.get_by_role('button',name='Challenge a friend').evaluate('b=>b.click()');ok(n+'the restart button stays (Safari gives a clicked button no focus)',f.get_by_role('button',name='Bake a new cake').count()==1);link=f.locator('input').input_value()
         ok(n+'challenge link',link.startswith(f'http://127.0.0.1:{PORT}/index.html#beat=')and link.split('.')[-2]=='700')
         q=c.new_page();q.goto(link);q.wait_for_timeout(300);ok(n+'the link opens the challenge',q.get_by_role('button',name='Take the challenge').count()==1 and q.evaluate('dare.score')==700)
         ok(n+'no errors, no outside requests '+str(errs+out),not errs and not out);c.close()
