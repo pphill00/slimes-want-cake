@@ -28,6 +28,9 @@ if(process.argv[1]&&import.meta.url.endsWith('test.mjs')){
   c=game();c.run("perm={bag:2,candle:1};newRun();score=1240");const h=c.run('dareLink()').slice('https://x.test/'.length),waves=g=>g.run('wave=0;JSON.stringify([1,2,3,4,5].map(()=>{nextWave();return queue}))'),d=game();
   d.run(`dare=readDare('${h}');newRun()`);assert.equal(d.run('dare.score'),1240);assert.equal(d.run('up.bag+up.candle'),3);assert.equal(waves(d),waves(c));assert.notEqual(waves(game()),waves(c));
   for(const x of['','#beat=1','#beat=1.2.9999','#beat=1.2.0000<b>'])assert.equal(d.run(`readDare('${x}')`),null);
+  // floating words never touch the score or each other
+  c=game();assert.equal(c.run(`let bad=0;for(let n=0;n<300;n++){floats=[];banner=n%2?2:0;const top=n%2?bannerY()+69:87;for(let k=0;k<5;k++)float({t:['+10','7 slimes! +490','2 slices left','Spike cut the line'][k%4],x:rnd(W),y:rnd(H),h:20+k*8,c:'#fff',l:1.2});
+   for(let q=0;q<66;q++){fx(1/60);for(const a of floats){if(a.y-a.h/2<top||a.y+a.h/2>H||a.x-a.w/2<0||a.x+a.w/2>W)bad++;for(const b of floats)if(a!==b&&Math.abs(a.x-b.x)<(a.w+b.w)/2&&Math.abs(a.y-b.y)<(a.h+b.h)*.74)bad++}}}bad`),0);
   const n=+process.argv[2]||20,size=process.argv[3]?.split('x').map(Number)||[1280,720],med=a=>a.sort((x,y)=>x-y)[a.length>>1];
   for(const [name,sk] of [['weak',[700,.7,60]],['mid',[1200,.45,40]],['good',[1900,.25,20]]].filter(x=>!process.argv[4]||x[0]===process.argv[4])){const r=[];for(let i=0;i<n;i++){const g=game(...size);r.push(g.run(BOT)(sk,1500))}
     console.log(name,'median wave',med(r.map(x=>x.wave)),'range',Math.min(...r.map(x=>x.wave))+'-'+Math.max(...r.map(x=>x.wave)),'minutes',med(r.map(x=>x.min)).toFixed(1),'score',med(r.map(x=>x.score)),'sprinkles',med(r.map(x=>x.earned)),'reached 15:',r.filter(x=>x.wave>=15).length+'/'+n)}
