@@ -11,12 +11,12 @@ try{
   let page;for(let i=0;i<50&&!page;i++){await wait(200);try{page=(await(await fetch('http://127.0.0.1:9471/json')).json()).find(p=>p.type==='page')}catch{}}
   ws=new WebSocket(page.webSocketDebuggerUrl);await new Promise(r=>ws.onopen=r);
   let id=0;const cdp=(method,params={})=>new Promise((ok,no)=>{const n=++id,f=e=>{const m=JSON.parse(e.data);if(m.id!==n)return;ws.removeEventListener('message',f);m.error||m.result.exceptionDetails?no(Error(JSON.stringify(m.error||m.result.exceptionDetails.exception))):ok(m.result)};ws.addEventListener('message',f);ws.send(JSON.stringify({id:n,method,params}))});
-  const js=async e=>(await cdp('Runtime.evaluate',{expression:e,returnByValue:true})).result.value;
+  const js=async e=>(await cdp('Runtime.evaluate',{expression:e,awaitPromise:true,returnByValue:true})).result.value;
   const shot=async(file,o)=>writeFileSync(file,Buffer.from((await cdp('Page.captureScreenshot',o)).data,'base64'));
   const size=async(w,h,d)=>{await cdp('Emulation.setDeviceMetricsOverride',{width:w,height:h,deviceScaleFactor:d,mobile:false});await wait(400)};
   for(let i=0;!await js("document.readyState==='complete'&&typeof newRun==='function'");i++){if(i>100)throw Error('game page did not load');await wait(100)}
   await js(`window.requestAnimationFrame=()=>0;addEventListener('resize',e=>e.stopImmediatePropagation(),true);{let n=7;Math.random=()=>{n=n*16807%2147483647;return n/2147483647}}
-  var film=document.createElement('style');film.textContent='body.cover>*:not(canvas){visibility:hidden!important}';document.head.append(film);
+  var film=document.createElement('style');film.textContent='body.cover>*:not(canvas){visibility:hidden!important}html.bare,html.bare body{background:none}html.bare #c{visibility:hidden}';document.head.append(film);
   // the cover: k = zoom, lines = title rows, place = where the title and the cake sit
   function cover(o){document.body.classList.add('cover');const px=cv.width,py=cv.height;mode='cover';time=50;S=px/o.w;W=o.w;H=py/S;cx=o.cx;cy=o.cy;shake=0;
     slimes=[];puddles=[];rings=[];bits=[];floats=[];trail=[];slices=8;paintGround();paintCake();
@@ -36,6 +36,11 @@ try{
   // sound: the game plays into an offline recorder whose clock is the film's clock
   var filmT=0;function record(secs){const o=new OfflineAudioContext(1,44100*secs,44100);Object.defineProperty(o,'currentTime',{get:()=>filmT});Object.defineProperty(o,'state',{get:()=>'running'});wire(o)}
   function tick(f){filmT=f/${FPS};if(mode==='title'){titleStep(1/60);titleStep(1/60)}else if(mode!=='cover'){play();play();hud()}if(mode!=='cover')music();hiss.gain.setTargetAtTime(drawing&&mode==='play'?.05:0,filmT,.04);if(mode!=='cover')draw()}
+  // a frame is the canvas plus a see-through picture of the page's text and menus, taken again only when they change:
+  // a full screenshot takes over a second
+  var over=new Image,mix=document.createElement("canvas"),seenKey;
+  function changed(){const k=[document.body,$('hud'),$('panel')].map(e=>e.className+(e===document.body?'':e.innerHTML)).join();return k!==seenKey&&(seenKey=k,true)}
+  function frame(){mix.width=cv.width;mix.height=cv.height;const o=mix.getContext('2d');o.drawImage(cv,0,0);o.drawImage(over,0,0,mix.width,mix.height);return mix.toDataURL('image/jpeg',.95).slice(23)}
   function king(){const a=AC;AC=null;closePanel();trail=[];puddles=[];rings=[];bits=[];floats=[];slimes=[];drawing=false;bot.path=null;slices=8;paintCake();up.bag=3;up.pump=2;up.wide=1;up.candy=1;wave=4;score=2350;mode='play';nextWave();for(let i=0;i<150;i++)play();AC=a;rest(.05)}
   async function wav(){const d=(await AC.startRendering()).getChannelData(0),b=new Uint8Array(new Float32Array(d).buffer);let s='';for(let i=0;i<b.length;i+=32768)s+=String.fromCharCode(...b.subarray(i,i+32768));return btoa(s)}`);
   await cdp('Page.captureScreenshot',{}); // uses up the game's last queued frame, which would draw over the first cover
@@ -46,11 +51,13 @@ try{
   const covers=[['cover-1920x1080',1920,1080,wide],['cover-800x1200',800,1200,tall],['cover-800x800',800,800,square]];
   if(what==='all'||what==='covers')for(const[n,w,h,o]of covers){await size(w,h,1);await js(`resize();cover(${JSON.stringify(o)})`);await shot(join(out,n+'.png'),{format:'png'})}
   if(what==='all'||what==='film'){
-    const SECS=58;await size(1280,720,1.5);await js(`document.body.classList.remove('cover');resize();title();record(${SECS})`);let f=0;
-    const film=async(secs,until='false')=>{for(const end=f+secs*FPS;f<end;){await js(`tick(${f})`);await shot(join(tmp,String(f++).padStart(4,'0')+'.jpg'),{format:'jpeg',quality:95});if(await js(until))break}};
+    const SECS=58;await size(1280,720,1.5);await js(`document.body.classList.remove('cover');resize();title();record(${SECS})`);let f=0,shots=0;const t0=Date.now();
+    await cdp('Emulation.setDefaultBackgroundColorOverride',{color:{r:0,g:0,b:0,a:0}});
+    const menus=async()=>{shots++;await js("document.documentElement.classList.add('bare')");const d=(await cdp('Page.captureScreenshot',{format:'png'})).data;await js(`document.documentElement.classList.remove('bare');over.src='data:image/png;base64,${d}';over.decode()`)};
+    const film=async(secs,until='false')=>{for(const end=f+secs*FPS;f<end;){if(await js(`tick(${f});changed()`))await menus();writeFileSync(join(tmp,String(f++).padStart(4,'0')+'.jpg'),Buffer.from(await js('frame()'),'base64'));if(await js(until))break}};
     await film(3);await js("closePanel();newRun();hint=false");await film(14);
     await js('king()');await film(26,"wave===5&&mode==='pick'");await film(9);
-    console.log(await js('JSON.stringify({wave,score,slices,mode})'),f/FPS+' s');
+    console.log(await js('JSON.stringify({wave,score,slices,mode})'),f/FPS+' s film,',shots+' screenshots,',Math.round((Date.now()-t0)/f)+' ms a frame');
     await js(`resize();snd.win();closePanel();cover(${JSON.stringify(wide)})`);await film(3);
     writeFileSync(join(tmp,'s.f32'),Buffer.from((await cdp('Runtime.evaluate',{expression:'wav()',awaitPromise:true,returnByValue:true})).result.value,'base64'));
     ff('-framerate',FPS+'','-i',join(tmp,'%04d.jpg'),'-f','f32le','-ar','44100','-ac','1','-i',join(tmp,'s.f32'),'-shortest','-c:v','libx264','-crf','18','-pix_fmt','yuv420p','-c:a','aac','-b:a','192k','-movflags','+faststart',join(out,'gameplay.mp4'))}
