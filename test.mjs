@@ -3,8 +3,8 @@ import fs from 'node:fs';import vm from 'node:vm';import assert from 'node:asser
 const src=fs.readFileSync(new URL('./web/index.html',import.meta.url),'utf8').match(/<script>([\s\S]*)<\/script>/)[1];
 const stub=()=>{const f=function(){};return new Proxy(f,{get:(t,k)=>k===Symbol.toPrimitive?()=>0:k===Symbol.iterator?undefined:k in t&&k!=='name'&&k!=='length'?t[k]:(t[k]=k==='length'?0:stub()),set:(t,k,v)=>(t[k]=v,true),apply:()=>stub(),construct:()=>stub()})};
 export function game(w=1280,h=720){
-  const ls={},c={document:stub(),localStorage:{getItem:k=>ls[k]??null,setItem:(k,v)=>ls[k]=v},matchMedia:()=>({matches:true,addEventListener(){}}),innerWidth:w,innerHeight:h,devicePixelRatio:1,requestAnimationFrame(){},addEventListener(){},setTimeout(){},clearTimeout(){},performance,Math,JSON,console,Path2D:stub(),OffscreenCanvas:stub()};
-  c.window=c.globalThis=c;c.document.hidden=false;vm.createContext(c);vm.runInContext(src,c);c.run=s=>vm.runInContext(s,c);return c}
+  const ls={},c={document:stub(),localStorage:{getItem:k=>ls[k]??null,setItem:(k,v)=>ls[k]=v},matchMedia:()=>({matches:true,addEventListener(){}}),innerWidth:w,innerHeight:h,devicePixelRatio:1,requestAnimationFrame(){},addEventListener(){},setTimeout(){},clearTimeout(){},performance,Math,JSON,console,Path2D:stub(),OffscreenCanvas:stub(),location:{hash:'',href:'https://x.test/'}};
+  c.window=c.globalThis=c;c.document.hidden=false;vm.createContext(c);vm.runInContext(src,c);c.run=s=>vm.runInContext(s,c);c.run('newRun()');return c}
 const BOT=`(function(skill,seconds){let i=0;const [speed,react,err]=skill;let wait=0,path=null,log=[];hint=false;
  for(;i<seconds*60;i++){
   if(mode==='over')break;
@@ -24,6 +24,10 @@ if(process.argv[1]&&import.meta.url.endsWith('test.mjs')){
   assert.equal(c.run('slimes.filter(s=>!s.dead).length'),1);assert.equal(c.run('score'),40);
   // left alone, the cake is lost
   c=game();c.run(`for(let i=0;i<60*600&&mode!=='over';i++){step(1/60);if(mode==='pick'){mode='play';nextWave()}}`);assert.equal(c.run('mode'),'over');assert.equal(c.run('slices'),0);
+  // a dare link brings the same waves, the same start and the score to beat; a bad link is ignored
+  c=game();c.run("perm={bag:2,candle:1};newRun();score=1240");const h=c.run('dareLink()').slice('https://x.test/'.length),waves=g=>g.run('wave=0;JSON.stringify([1,2,3,4,5].map(()=>{nextWave();return queue}))'),d=game();
+  d.run(`dare=readDare('${h}');newRun()`);assert.equal(d.run('dare.score'),1240);assert.equal(d.run('up.bag+up.candle'),3);assert.equal(waves(d),waves(c));assert.notEqual(waves(game()),waves(c));
+  for(const x of['','#beat=1','#beat=1.2.9999','#beat=1.2.0000<b>'])assert.equal(d.run(`readDare('${x}')`),null);
   const n=+process.argv[2]||20,size=process.argv[3]?.split('x').map(Number)||[1280,720],med=a=>a.sort((x,y)=>x-y)[a.length>>1];
   for(const [name,sk] of [['weak',[700,.7,60]],['mid',[1200,.45,40]],['good',[1900,.25,20]]].filter(x=>!process.argv[4]||x[0]===process.argv[4])){const r=[];for(let i=0;i<n;i++){const g=game(...size);r.push(g.run(BOT)(sk,1500))}
     console.log(name,'median wave',med(r.map(x=>x.wave)),'range',Math.min(...r.map(x=>x.wave))+'-'+Math.max(...r.map(x=>x.wave)),'minutes',med(r.map(x=>x.min)).toFixed(1),'score',med(r.map(x=>x.score)),'sprinkles',med(r.map(x=>x.earned)),'reached 15:',r.filter(x=>x.wave>=15).length+'/'+n)}
