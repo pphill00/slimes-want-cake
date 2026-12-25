@@ -1,0 +1,51 @@
+// Covers, two silent videos and a GIF, filmed from the game itself. node clip.mjs [covers|wide|tall|all]
+import{spawn,spawnSync}from'node:child_process';import{mkdtempSync,mkdirSync,writeFileSync,rmSync}from'node:fs';
+import{tmpdir}from'node:os';import{join,dirname}from'node:path';import{fileURLToPath,pathToFileURL}from'node:url';
+const here=dirname(fileURLToPath(import.meta.url)),out=join(here,'media'),tmp=mkdtempSync(join(tmpdir(),'swc-')),what=process.argv[2]||'all',FPS=30;
+mkdirSync(out,{recursive:true});
+const chrome=spawn('C:/Program Files/Google/Chrome/Application/chrome.exe',['--headless=new','--remote-debugging-port=9471','--user-data-dir='+join(tmp,'p'),'--hide-scrollbars','--window-size=1280,900',pathToFileURL(join(here,'web/index.html')).href],{stdio:'ignore'});
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const ff=(...a)=>{const r=spawnSync('ffmpeg',['-v','error','-y',...a],{stdio:'inherit'});if(r.status)throw Error('ffmpeg failed')};
+let ws;
+try{
+  let page;for(let i=0;i<50&&!page;i++){await wait(200);try{page=(await(await fetch('http://127.0.0.1:9471/json')).json()).find(p=>p.type==='page')}catch{}}
+  ws=new WebSocket(page.webSocketDebuggerUrl);await new Promise(r=>ws.onopen=r);
+  let id=0;const cdp=(method,params={})=>new Promise((ok,no)=>{const n=++id,f=e=>{const m=JSON.parse(e.data);if(m.id!==n)return;ws.removeEventListener('message',f);m.error||m.result.exceptionDetails?no(Error(JSON.stringify(m.error||m.result.exceptionDetails.exception))):ok(m.result)};ws.addEventListener('message',f);ws.send(JSON.stringify({id:n,method,params}))});
+  const js=async e=>(await cdp('Runtime.evaluate',{expression:e,returnByValue:true})).result.value;
+  const shot=async(file,o)=>writeFileSync(file,Buffer.from((await cdp('Page.captureScreenshot',o)).data,'base64'));
+  const size=async(w,h,d)=>{await cdp('Emulation.setDeviceMetricsOverride',{width:w,height:h,deviceScaleFactor:d,mobile:false});await wait(400)};
+  for(let i=0;!await js("document.readyState==='complete'&&typeof newRun==='function'");i++){if(i>100)throw Error('game page did not load');await wait(100)}
+  await js(`window.requestAnimationFrame=()=>0;addEventListener('resize',e=>e.stopImmediatePropagation(),true);{let n=7;Math.random=()=>{n=n*16807%2147483647;return n/2147483647}}
+  var film=document.createElement('style');film.textContent='body.cover>*:not(canvas){visibility:hidden!important}';document.head.append(film);
+  // the cover: k = zoom, lines = title rows, place = where the title and the cake sit
+  function cover(o){document.body.classList.add('cover');const px=cv.width,py=cv.height;mode='cover';time=50;S=px/o.w;W=o.w;H=py/S;cx=o.cx;cy=o.cy;shake=0;
+    slimes=[];puddles=[];rings=[];bits=[];floats=[];trail=[];slices=8;paintGround();paintCake();
+    for(const[k,x,y,ph]of o.s)spawn(k,cx+x,cy+y,{born:40,ph});
+    const[x,y,R]=o.ring;for(let i=0;i<=31;i++)trail.push({x:cx+x+Math.cos(2.2+i/36*6.28)*R,y:cy+y+Math.sin(2.2+i/36*6.28)*R*.82});
+    draw();const e=trail.at(-1);bagAt(e.x,e.y,.7);
+    for(const[t,x,y,w]of o.t)text(t,x,y,w*6/lay(t)[1],'#fff')}
+  var bot={path:null,wait:0};
+  function play(){const speed=1500,on=slimes.filter(s=>!s.dead&&s.x>0&&s.x<W&&s.y>0&&s.y<H);
+    if(mode==='pick'){up.bag++;closePanel();mode='play';nextWave()}
+    bot.wait-=1/60;
+    if(!bot.path&&bot.wait<=0&&icing>.55){let best=1.5;for(const a of on)for(const R of[70,95,130]){if(R*6.7>icing*maxLen())continue;const b={x:a.x,y:a.y-15,R};if(b.x-R<20||b.x+R>W-20||b.y-R<70||b.y+R>H-60)continue;let v=0;for(const s of on)if(Math.hypot(s.x-b.x,s.y-15-b.y)<R-12)v+=1+1.5*Math.max(0,1-Math.hypot(s.x-cx,s.y-cy)/320);v=v*v/R**.5;if(v>best*.12){best=v/.12;bot.path=Array.from({length:35},(_,j)=>({x:b.x+Math.cos(j/34*6.6)*R,y:b.y+Math.sin(j/34*6.6)*R}));bot.path.at=0;bot.path.i=0;bot.path.R=R}}
+      if(bot.path){trail=[bot.path[0]];drawing=true}}
+    const p=bot.path;if(p){p.at+=speed/60/(p.R*6.6/34);while(p.i<p.at&&p.i<34&&drawing){p.i++;lineTo(p[p.i].x,p[p.i].y);ptr={...ptr,x:p[p.i].x,y:p[p.i].y,seen:true,mouse:true}}
+      if(!drawing||p.i>=34){if(drawing)lift();bot.path=null;bot.wait=.3}}
+    step(1/60);fx(1/60)}
+  function start(){document.body.classList.remove('cover');resize();cy=H/2+(H>W?14:0);slimes=[];queue=[];puddles=[];rings=[];bits=[];floats=[];trail=[];slices=8;score=0;hint=false;up.bag=3;up.pump=2;up.wide=1;up.candy=1;wave=6;mode='play';nextWave();for(let i=0;i<200;i++)play();score=0;floats=[]}`);
+  await cdp('Page.captureScreenshot',{}); // uses up the game's last queued frame, which would draw over the first cover
+  const ring=[-150,96,72];
+  const wide={w:960,cx:655,cy:330,s:[['king',62,-98,1],['blob',-178,122,0],['dart',-128,96,1],['blob',-122,142,2],['hat',150,88,1],['spike',-190,-60,2],['blob',205,-20,0],['fizz',92,150,2],['dart',222,150,0]],ring:[-145,112,84],t:[['Slimes',250,110,410],['Want',205,235,315],['Cake',205,360,315]]};
+  const tallS=[['king',52,-98,1],['blob',-128,142,0],['dart',-78,116,1],['blob',-70,164,2],['hat',150,92,1],['spike',-168,-38,2],['fizz',88,152,2]],tall={w:540,cx:270,cy:580,s:[...tallS,['blob',150,184,0],['dart',22,190,1]],ring:[-94,132,84],t:[['Slimes',270,74,425],['Want Cake',270,192,470]]};
+  const square={w:760,cx:380,cy:532,s:tallS,ring:[-94,132,84],t:[['Slimes',380,58,320],['Want Cake',380,152,460]]};
+  const covers=[['cover-1920x1080',1920,1080,wide],['cover-800x1200',800,1200,tall],['cover-800x800',800,800,square]];
+  if(what==='all'||what==='covers')for(const[n,w,h,o]of covers){await size(w,h,1);await js(`resize();cover(${JSON.stringify(o)})`);await shot(join(out,n+'.png'),{format:'png'})}
+  for(const[n,w,h,o]of[['wide',1280,720,wide],['tall',720,1080,tall]])if(what==='all'||what===n){
+    const d=join(tmp,n);mkdirSync(d);await size(w,h,1.5);await js(`resize();cover(${JSON.stringify(o)})`);let f=0;const save=()=>shot(join(d,String(f++).padStart(4,'0')+'.jpg'),{format:'jpeg',quality:95});
+    for(let i=0;i<FPS*.8;i++)await save();
+    await js('start()');
+    while(f<FPS*18){await js('play();play();draw();hud()');await save()}
+    console.log(n,await js('JSON.stringify({wave,score,slices,mode})'));
+    ff('-framerate',FPS+'','-i',join(d,'%04d.jpg'),'-c:v','libx264','-crf','18','-pix_fmt','yuv420p','-movflags','+faststart',join(out,`video-${n}.mp4`))}
+}finally{ws?.close();chrome.kill();await wait(800);rmSync(tmp,{recursive:true,force:true,maxRetries:5})}
